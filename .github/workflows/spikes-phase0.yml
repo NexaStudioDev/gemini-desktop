@@ -240,18 +240,20 @@ jobs:
           $target = "x86_64-pc-windows-msvc"
 
           $dup = Join-Path $outDir "spike3-cargo-tree-duplicates.txt"
-          "=== cargo tree -d --target $target -e features ===" | Set-Content -Path $dup -Encoding utf8
+          "=== cargo tree -d --target $target ===" | Set-Content -Path $dup -Encoding utf8
           $ErrorActionPreference = "Continue"
-          $output = cargo tree --locked --target $target -e features -d 2>&1 | Out-String
+          $output = cargo tree --locked --target $target -d 2>&1 | Out-String
           Add-Content -Path $dup -Value $output -Encoding utf8
           Add-Content -Path $dup -Value "exit_code=$LASTEXITCODE" -Encoding utf8
 
           $inv = Join-Path $outDir "spike3-cargo-tree-inverse-windows.txt"
           "=== cargo tree -i windows-sys / muda / tray-icon probes (tolerant) ===" | Set-Content -Path $inv -Encoding utf8
           $queries = @(
-            @("-i", "muda/windows/windows-sys"),
             @("-i", "muda"),
-            @("-i", "windows-sys"),
+            @("-i", "windows-sys@0.52.0"),
+            @("-i", "windows-sys@0.59.0"),
+            @("-i", "windows-sys@0.61.2"),
+            @("-i", "ring"),
             @("-p", "muda", "-e", "features"),
             @("-p", "global-hotkey", "-e", "features"),
             @("-p", "tray-icon", "-e", "features")

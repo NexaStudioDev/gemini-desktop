@@ -391,12 +391,16 @@ impl App for SpikeApp {
                         .hint_text(PLACEHOLDER)
                         .desired_width(f32::INFINITY);
                     // Button on the right, input takes the remaining width.
+                    let mut toggle_stream = false;
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(button).clicked() {
-                            self.on_toggle_stream(ui);
+                            toggle_stream = true;
                         }
                         ui.add(input);
                     });
+                    if toggle_stream {
+                        self.on_toggle_stream(ui);
+                    }
                 });
             });
 

@@ -1240,13 +1240,13 @@ fn main() {
                     KeyBinding::new("right", Right, None),
                     KeyBinding::new("shift-left", SelectLeft, None),
                     KeyBinding::new("shift-right", SelectRight, None),
-                    KeyBinding::new("secondary-a", SelectAll, None),
-                    KeyBinding::new("secondary-v", Paste, None),
-                    KeyBinding::new("secondary-c", Copy, None),
-                    KeyBinding::new("secondary-x", Cut, None),
+                    KeyBinding::new("ctrl-a", SelectAll, None),
+                    KeyBinding::new("ctrl-v", Paste, None),
+                    KeyBinding::new("ctrl-c", Copy, None),
+                    KeyBinding::new("ctrl-x", Cut, None),
                     KeyBinding::new("home", Home, None),
                     KeyBinding::new("end", End, None),
-                    KeyBinding::new("secondary-q", Quit, None),
+                    KeyBinding::new("ctrl-q", Quit, None),
                 ]);
                 cx.on_action(|_: &Quit, cx| {
                     cx.quit();

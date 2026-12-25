@@ -52,10 +52,10 @@ impl fmt::Display for PolicyResult {
 }
 
 // PROCESS_MITIGATION_FONT_DISABLE_POLICY layout (winnt.h):
-//   DisableATMFD:1 | DisableNonSystemFonts:1 | AuditOnly:1 | EnableApplyToChildProcess:1 | reserved
-// We only set DisableNonSystemFonts (0x2); DisableATMFD is not supported on
-// Windows 10 1903+ and would make the whole call fail on the target machine.
-const FONT_DISABLE_NON_SYSTEM_FONTS: u32 = 0x2;
+//   DisableNonSystemFonts:1 (bit 0 = 0x1)
+//   AuditNonSystemFontLoading:1 (bit 1 = 0x2)
+//   ReservedFlags:30
+const FONT_DISABLE_NON_SYSTEM_FONTS: u32 = 0x1;
 
 // PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY: DisableExtensionPoints:1
 const EXTENSION_POINT_DISABLE: u32 = 0x1;
