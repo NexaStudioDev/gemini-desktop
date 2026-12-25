@@ -1,0 +1,451 @@
+name: Phase 0 Spikes (MSVC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      spike:
+        description: "Spike to run (all | spike1 | spike2 | spike3 | spike4 | spike5)"
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - spike1
+          - spike2
+          - spike3
+          - spike4
+          - spike5
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  TZ: "UTC"
+  # Same static-CRT / reproducible-link flags as the main CI: every spike is
+  # linked against the static CRT and without absolute PDB paths.
+  RUSTFLAGS: "-C target-feature=+crt-static -C link-arg=/PDBALTPATH:%_PDB% -C link-arg=/Brepro"
+  # Spike 3: build aws-lc-sys' assembler sources with the nasm we install from
+  # the pinned action (never the prebuilt object blobs, and never set CC=cl).
+  AWS_LC_SYS_PREBUILT_NASM: "0"
+
+jobs:
+  # -------------------------------------------------------------------------
+  # Spike 1: GPUI vs egui/eframe-Glow — build time, exe size, SHA-256.
+  # Neither candidate is launched on CI: both use the same `spike` profile
+  # (release-like, opt-level 3, lto off, 16 CGUs) and each is built from a
+  # completely clean CARGO_TARGET_DIR.
+  # -------------------------------------------------------------------------
+  spike1-ui:
+    if: ${{ inputs.spike == 'all' || inputs.spike == 'spike1' }}
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pinned Rust 1.101.0 toolchain
+        shell: pwsh
+        run: >
+          rustup toolchain install 1.101.0-x86_64-pc-windows-msvc
+          --profile minimal --component rustfmt --component clippy
+          --target x86_64-pc-windows-msvc
+
+      - name: Build spike-gpui (clean target dir, profile spike)
+        shell: pwsh
+        working-directory: spikes/spike-gpui
+        run: |
+          $ErrorActionPreference = "Stop"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "spike1-out"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $target = Join-Path $env:RUNNER_TEMP "spike1-target-gpui"
+          if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+          $env:CARGO_TARGET_DIR = $target
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          cargo build --locked -p spike-gpui --bin spike-gpui --profile spike
+          $code = $LASTEXITCODE
+          $sw.Stop()
+          if ($code -ne 0) { throw "spike-gpui build failed with exit code $code" }
+          $exe = Join-Path $target "spike\spike-gpui.exe"
+          if (-not (Test-Path $exe)) { throw "missing binary $exe" }
+          Copy-Item $exe (Join-Path $outDir "spike-gpui.exe") -Force
+          $size = (Get-Item $exe).Length
+          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          $report = @(
+            "candidate=spike-gpui"
+            "command=cargo build --locked -p spike-gpui --bin spike-gpui --profile spike"
+            "profile=spike (inherits release; opt-level=3; lto=off; codegen-units=16)"
+            "clean_target_dir=yes"
+            "build_seconds=$([math]::Round($sw.Elapsed.TotalSeconds, 2))"
+            "exe=spike-gpui.exe"
+            "exe_bytes=$size"
+            "exe_sha256=$sha"
+          )
+          $report | Set-Content -Path (Join-Path $outDir "spike1-report-gpui.txt") -Encoding utf8
+          $report | ForEach-Object { Write-Host $_ }
+
+      - name: Build spike-egui-glow (clean target dir, profile spike)
+        shell: pwsh
+        working-directory: spikes/spike-egui-glow
+        run: |
+          $ErrorActionPreference = "Stop"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "spike1-out"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $target = Join-Path $env:RUNNER_TEMP "spike1-target-egui-glow"
+          if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+          $env:CARGO_TARGET_DIR = $target
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          cargo build --locked -p spike-egui-glow --bin spike-egui-glow --profile spike
+          $code = $LASTEXITCODE
+          $sw.Stop()
+          if ($code -ne 0) { throw "spike-egui-glow build failed with exit code $code" }
+          $exe = Join-Path $target "spike\spike-egui-glow.exe"
+          if (-not (Test-Path $exe)) { throw "missing binary $exe" }
+          Copy-Item $exe (Join-Path $outDir "spike-egui-glow.exe") -Force
+          $size = (Get-Item $exe).Length
+          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          $report = @(
+            "candidate=spike-egui-glow"
+            "command=cargo build --locked -p spike-egui-glow --bin spike-egui-glow --profile spike"
+            "profile=spike (inherits release; opt-level=3; lto=off; codegen-units=16)"
+            "clean_target_dir=yes"
+            "build_seconds=$([math]::Round($sw.Elapsed.TotalSeconds, 2))"
+            "exe=spike-egui-glow.exe"
+            "exe_bytes=$size"
+            "exe_sha256=$sha"
+          )
+          $report | Set-Content -Path (Join-Path $outDir "spike1-report-egui-glow.txt") -Encoding utf8
+          $report | ForEach-Object { Write-Host $_ }
+
+      - name: Upload Spike 1 binaries and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike1-ui
+          path: spike1-out/
+          if-no-files-found: error
+          retention-days: 7
+
+  # -------------------------------------------------------------------------
+  # Spike 2: panic=unwind vs panic=abort (and optional thin-LTO) — one clean
+  # target dir per profile, each binary launched and its exit code + marker
+  # + log captured.
+  # -------------------------------------------------------------------------
+  spike2-panic:
+    if: ${{ inputs.spike == 'all' || inputs.spike == 'spike2' }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pinned Rust 1.101.0 toolchain
+        shell: pwsh
+        run: >
+          rustup toolchain install 1.101.0-x86_64-pc-windows-msvc
+          --profile minimal --component rustfmt --component clippy
+          --target x86_64-pc-windows-msvc
+
+      - name: Build and run all panic profiles in separate target dirs
+        shell: pwsh
+        working-directory: spikes
+        run: |
+          $ErrorActionPreference = "Stop"
+          $outRoot = Join-Path $env:GITHUB_WORKSPACE "spike2-out"
+          New-Item -ItemType Directory -Force -Path $outRoot | Out-Null
+          $profiles = @(
+            @{ Name = "spike-unwind"; Dir = "spike-unwind" },
+            @{ Name = "spike-abort";  Dir = "spike-abort" },
+            @{ Name = "spike-thin";   Dir = "spike-thin" }
+          )
+          $summary = New-Object System.Collections.Generic.List[string]
+          foreach ($profile in $profiles) {
+            $name = $profile.Name
+            $target = Join-Path (Join-Path (Get-Location).Path "target") $profile.Dir
+            if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+            $env:CARGO_TARGET_DIR = $target
+            Write-Host "=== building spike-panic with profile $name (target $target) ==="
+            cargo build --locked -p spike-panic --bin spike-panic --profile $name
+            $buildCode = $LASTEXITCODE
+            if ($buildCode -ne 0) { throw "spike-panic build ($name) failed with exit code $buildCode" }
+            $exe = Join-Path $target "$name\spike-panic.exe"
+            if (-not (Test-Path $exe)) { throw "missing binary $exe" }
+            $runDir = Join-Path $outRoot $name
+            New-Item -ItemType Directory -Force -Path $runDir | Out-Null
+            Copy-Item $exe (Join-Path $runDir "spike-panic.exe") -Force
+            Write-Host "=== running $exe ==="
+            $ErrorActionPreference = "Continue"
+            & $exe
+            $runCode = $LASTEXITCODE
+            $ErrorActionPreference = "Stop"
+            $marker = Join-Path $target "$name\spike2-drop.marker"
+            $log = Join-Path $target "$name\spike2-panic.log"
+            $markerExists = Test-Path $marker
+            if ($markerExists) { Copy-Item $marker (Join-Path $runDir "spike2-drop.marker") -Force }
+            if (Test-Path $log) { Copy-Item $log (Join-Path $runDir "spike2-panic.log") -Force }
+            $line = "profile=$name build_rc=0 run_exit_code=$runCode marker_exists=$markerExists"
+            $summary.Add($line)
+            Write-Host "RESULT $line"
+          }
+          $summary | Set-Content -Path (Join-Path $outRoot "spike2-summary.txt") -Encoding utf8
+
+      - name: Upload Spike 2 binaries, logs and markers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike2-panic
+          path: spike2-out/
+          if-no-files-found: error
+          retention-days: 7
+
+  # -------------------------------------------------------------------------
+  # Spike 3: SQLite3MC 2.8.0 (C amalgamation via cc) + rustls/aws-lc-rs +
+  # tray-icon + global-hotkey under +crt-static. Runs the encrypted DB test
+  # and the TLS handshake, plus cargo tree duplicate / inverse reports.
+  # -------------------------------------------------------------------------
+  spike3-crypto-db-tree:
+    if: ${{ inputs.spike == 'all' || inputs.spike == 'spike3' }}
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pinned Rust 1.101.0 toolchain
+        shell: pwsh
+        run: >
+          rustup toolchain install 1.101.0-x86_64-pc-windows-msvc
+          --profile minimal --component rustfmt --component clippy
+          --target x86_64-pc-windows-msvc
+
+      - name: Install pinned NASM (for aws-lc-sys)
+        uses: ilammy/setup-nasm@72793074d3c8cdda771bda85f6deafe00623038b # v1.5.2
+
+      - name: Build spike-crypto-db-tree
+        shell: pwsh
+        working-directory: spikes
+        run: |
+          $ErrorActionPreference = "Stop"
+          Write-Host "nasm: $((Get-Command nasm.exe -ErrorAction SilentlyContinue).Source)"
+          nasm -v
+          Write-Host "AWS_LC_SYS_PREBUILT_NASM=$env:AWS_LC_SYS_PREBUILT_NASM"
+          Write-Host "CC=$env:CC"
+          cargo build --locked -p spike-crypto-db-tree --bin spike-crypto-db-tree --release
+          if ($LASTEXITCODE -ne 0) { throw "spike-crypto-db-tree build failed" }
+
+      - name: Collect cargo tree reports (duplicates + inverse)
+        shell: pwsh
+        working-directory: spikes
+        run: |
+          $ErrorActionPreference = "Continue"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "spike3-out"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $target = "x86_64-pc-windows-msvc"
+
+          $dup = Join-Path $outDir "spike3-cargo-tree-duplicates.txt"
+          "=== cargo tree -d --target $target -e features ===" | Set-Content -Path $dup -Encoding utf8
+          $ErrorActionPreference = "Continue"
+          $output = cargo tree --locked --target $target -e features -d 2>&1 | Out-String
+          Add-Content -Path $dup -Value $output -Encoding utf8
+          Add-Content -Path $dup -Value "exit_code=$LASTEXITCODE" -Encoding utf8
+
+          $inv = Join-Path $outDir "spike3-cargo-tree-inverse-windows.txt"
+          "=== cargo tree -i windows-sys / muda / tray-icon probes (tolerant) ===" | Set-Content -Path $inv -Encoding utf8
+          $queries = @(
+            @("-i", "muda/windows/windows-sys"),
+            @("-i", "muda"),
+            @("-i", "windows-sys"),
+            @("-p", "muda", "-e", "features"),
+            @("-p", "global-hotkey", "-e", "features"),
+            @("-p", "tray-icon", "-e", "features")
+          )
+          foreach ($treeArgs in $queries) {
+            $cmdline = "cargo tree --locked --target $target " + ($treeArgs -join " ")
+            Add-Content -Path $inv -Value "`n=== $cmdline ===" -Encoding utf8
+            $output = & cargo tree --locked --target $target @treeArgs 2>&1 | Out-String
+            Add-Content -Path $inv -Value $output -Encoding utf8
+            Add-Content -Path $inv -Value "exit_code=$LASTEXITCODE" -Encoding utf8
+          }
+          Write-Host "cargo tree reports written to $outDir"
+
+      - name: Run spike-crypto-db-tree (DB + TLS, then tray/hotkey probes)
+        shell: pwsh
+        working-directory: spikes
+        run: |
+          $ErrorActionPreference = "Continue"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "spike3-out"
+          $targetDir = Join-Path (Get-Location).Path "target\release"
+          $exe = Join-Path $targetDir "spike-crypto-db-tree.exe"
+          if (-not (Test-Path $exe)) { throw "missing binary $exe" }
+
+          Write-Host "=== spike-crypto-db-tree (default: DB + TLS) ==="
+          & $exe
+          $mainCode = $LASTEXITCODE
+          Write-Host "main_exit_code=$mainCode"
+          $log = Join-Path $targetDir "spike3-crypto-db-tree.log"
+          if (Test-Path $log) { Copy-Item $log (Join-Path $outDir "spike3-crypto-db-tree.log") -Force }
+
+          Write-Host "=== spike-crypto-db-tree --tray ==="
+          & $exe --tray
+          $trayCode = $LASTEXITCODE
+          Write-Host "tray_exit_code=$trayCode"
+          $trayLog = Join-Path $targetDir "spike3-crypto-db-tree.log"
+          if (Test-Path $trayLog) { Copy-Item $trayLog (Join-Path $outDir "spike3-crypto-db-tree-tray.log") -Force; Remove-Item $trayLog -Force -ErrorAction SilentlyContinue }
+
+          Write-Host "=== spike-crypto-db-tree --hotkey ==="
+          & $exe --hotkey
+          $hotkeyCode = $LASTEXITCODE
+          Write-Host "hotkey_exit_code=$hotkeyCode"
+          $hotkeyLog = Join-Path $targetDir "spike3-crypto-db-tree.log"
+          if (Test-Path $hotkeyLog) { Copy-Item $hotkeyLog (Join-Path $outDir "spike3-crypto-db-tree-hotkey.log") -Force; Remove-Item $hotkeyLog -Force -ErrorAction SilentlyContinue }
+
+          # Keep any DB/WAL/SHM files produced by the run for artifact inspection.
+          Get-ChildItem -Path $targetDir -Filter "spike3-test-*" -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item $_.FullName (Join-Path $outDir $_.Name) -Force }
+          Copy-Item $exe (Join-Path $outDir "spike-crypto-db-tree.exe") -Force
+          @(
+            "main_exit_code=$mainCode"
+            "tray_exit_code=$trayCode"
+            "hotkey_exit_code=$hotkeyCode"
+          ) | Set-Content -Path (Join-Path $outDir "spike3-exit-codes.txt") -Encoding utf8
+          if ($mainCode -ne 0) {
+            Write-Warning "spike-crypto-db-tree default run exited with $mainCode (see spike3-crypto-db-tree.log)"
+          }
+          exit 0
+
+      - name: Upload Spike 3 binary, logs, DB files and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike3-crypto-db-tree
+          path: spike3-out/
+          if-no-files-found: error
+          retention-days: 7
+
+  # -------------------------------------------------------------------------
+  # Spike 4: /guard:cf on C code + /guard:cf /CETCOMPAT at link time, verify
+  # the PE with dumpbin /HEADERS and dumpbin /LOADCONFIG.
+  # -------------------------------------------------------------------------
+  spike4-cfg-cet:
+    if: ${{ inputs.spike == 'all' || inputs.spike == 'spike4' }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pinned Rust 1.101.0 toolchain
+        shell: pwsh
+        run: >
+          rustup toolchain install 1.101.0-x86_64-pc-windows-msvc
+          --profile minimal --component rustfmt --component clippy
+          --target x86_64-pc-windows-msvc
+
+      - name: Build and run spike-cfg-cet, collect dumpbin reports
+        shell: pwsh
+        working-directory: spikes
+        run: |
+          $ErrorActionPreference = "Stop"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "spike4-out"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          cargo build --locked -p spike-cfg-cet --bin spike-cfg-cet --release
+          if ($LASTEXITCODE -ne 0) { throw "spike-cfg-cet build failed" }
+          $targetDir = Join-Path (Get-Location).Path "target\release"
+          $exe = Join-Path $targetDir "spike-cfg-cet.exe"
+          if (-not (Test-Path $exe)) { throw "missing binary $exe" }
+          Copy-Item $exe (Join-Path $outDir "spike-cfg-cet.exe") -Force
+
+          $ErrorActionPreference = "Continue"
+          & $exe
+          $runCode = $LASTEXITCODE
+          $log = Join-Path $targetDir "spike4-cfg-cet.log"
+          if (Test-Path $log) { Copy-Item $log (Join-Path $outDir "spike4-cfg-cet.log") -Force }
+          $ErrorActionPreference = "Stop"
+
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "vswhere not found at $vswhere" }
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vsPath) { throw "VC tools not found via vswhere" }
+          $msvc = Get-ChildItem (Join-Path $vsPath "VC\Tools\MSVC") -Directory |
+            Sort-Object Name -Descending | Select-Object -First 1
+          $dumpbin = Join-Path $msvc.FullName "bin\Hostx64\x64\dumpbin.exe"
+          if (-not (Test-Path $dumpbin)) { throw "dumpbin not found at $dumpbin" }
+          Write-Host "dumpbin=$dumpbin"
+
+          $ErrorActionPreference = "Continue"
+          $headersAll = & $dumpbin /HEADERS $exe 2>&1 | Out-String
+          $headersAll | Set-Content -Path (Join-Path $outDir "spike4-dumpbin-headers-full.txt") -Encoding utf8
+          $filtered = $headersAll -split "`r?`n" | Select-String -Pattern "Guard CF", "DLL characteristics", "CET"
+          $filteredText = ($filtered | ForEach-Object { $_.Line }) -join "`n"
+          @(
+            "command=dumpbin /HEADERS spike-cfg-cet.exe"
+            "filter=Guard CF | DLL characteristics | CET"
+            "matches:"
+            $filteredText
+            "exit_code=$LASTEXITCODE"
+          ) | Set-Content -Path (Join-Path $outDir "spike4-dumpbin-headers-filtered.txt") -Encoding utf8
+          Write-Host $filteredText
+
+          $loadConfig = & $dumpbin /LOADCONFIG $exe 2>&1 | Out-String
+          $loadConfig | Set-Content -Path (Join-Path $outDir "spike4-dumpbin-loadconfig.txt") -Encoding utf8
+          Write-Host $loadConfig
+
+          "run_exit_code=$runCode" | Set-Content -Path (Join-Path $outDir "spike4-exit-code.txt") -Encoding utf8
+          if ($runCode -ne 0) { Write-Warning "spike-cfg-cet exited with $runCode" }
+          exit 0
+
+      - name: Upload Spike 4 binary, dumpbin reports and log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike4-cfg-cet
+          path: spike4-out/
+          if-no-files-found: error
+          retention-days: 7
+
+  # -------------------------------------------------------------------------
+  # Spike 5: WER / SetErrorMode / memory exclusion / mitigation probes on
+  # the actual Windows 10 19044 runner. Full BOOL/HRESULT/GetLastError log.
+  # -------------------------------------------------------------------------
+  spike5-mitigations-wer:
+    if: ${{ inputs.spike == 'all' || inputs.spike == 'spike5' }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pinned Rust 1.101.0 toolchain
+        shell: pwsh
+        run: >
+          rustup toolchain install 1.101.0-x86_64-pc-windows-msvc
+          --profile minimal --component rustfmt --component clippy
+          --target x86_64-pc-windows-msvc
+
+      - name: Build and run spike-mitigations-wer
+        shell: pwsh
+        working-directory: spikes
+        run: |
+          $ErrorActionPreference = "Stop"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "spike5-out"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          cargo build --locked -p spike-mitigations-wer --bin spike-mitigations-wer --release
+          if ($LASTEXITCODE -ne 0) { throw "spike-mitigations-wer build failed" }
+          $targetDir = Join-Path (Get-Location).Path "target\release"
+          $exe = Join-Path $targetDir "spike-mitigations-wer.exe"
+          if (-not (Test-Path $exe)) { throw "missing binary $exe" }
+          Copy-Item $exe (Join-Path $outDir "spike-mitigations-wer.exe") -Force
+
+          $ErrorActionPreference = "Continue"
+          & $exe
+          $runCode = $LASTEXITCODE
+          $log = Join-Path $targetDir "spike5-19044.log"
+          if (Test-Path $log) { Copy-Item $log (Join-Path $outDir "spike5-19044.log") -Force }
+          "run_exit_code=$runCode" | Set-Content -Path (Join-Path $outDir "spike5-exit-code.txt") -Encoding utf8
+          Write-Host "spike-mitigations-wer exit code: $runCode"
+          exit 0
+
+      - name: Upload Spike 5 binary, log and exit code
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike5-mitigations-wer
+          path: spike5-out/
+          if-no-files-found: error
+          retention-days: 7

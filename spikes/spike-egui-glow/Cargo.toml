@@ -1,0 +1,41 @@
+# Spike 1 candidate B: standalone workspace root with its own Cargo.lock
+# (eframe/epaint 0.38.1 needs unicode-properties ^0.1.5, which conflicts with
+# gpui 0.3.0's wasm-only gpui_platform_web pin of =0.1.3, so it cannot share
+# the spikes/ lockfile with the gpui candidate).
+[workspace]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package]
+name = "spike-egui-glow"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "spike-egui-glow"
+path = "src/main.rs"
+
+[dependencies]
+# Exact pins so the two Spike 1 candidates are comparable.
+eframe = { version = "=0.38.1", default-features = false, features = [
+    "glow",
+    "default_fonts",
+    "system_fonts",
+] }
+spike-win-mitigations = { path = "../win-mitigations" }
+
+# Must stay IDENTICAL to [profile.spike] in spike-gpui/Cargo.toml.
+[profile.spike]
+inherits = "release"
+opt-level = 3
+lto = "off"
+codegen-units = 16

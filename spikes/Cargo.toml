@@ -1,0 +1,87 @@
+# Isolated Cargo workspace for the Phase 0 spikes.
+# It has its own Cargo.lock and never becomes part of the main workspace graph
+# unless a spike is promoted (decision recorded in the ADRs).
+[workspace]
+resolver = "3"
+members = [
+    "win-mitigations",
+    "spike-panic",
+    "spike-crypto-db-tree",
+    "spike-cfg-cet",
+    "spike-mitigations-wer",
+]
+# The two Spike 1 UI candidates are deliberately NOT members here: gpui
+# 0.3.0 (via wasm-only gpui_platform_web) pins `unicode-properties = 0.1.3`
+# while epaint 0.38.1 needs `^0.1.5`, so a single lockfile cannot hold both.
+# Each candidate is its own workspace root (spike-gpui/Cargo.toml and
+# spike-egui-glow/Cargo.toml, each with its own Cargo.lock) and declares the
+# exact same [profile.spike] block for a fair build-time/size comparison.
+exclude = ["spike-gpui", "spike-egui-glow"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+windows-sys = { version = "0.61.2", default-features = false }
+spike-win-mitigations = { path = "win-mitigations" }
+
+# Spike 1 (UI) candidates are standalone workspaces (see spikes/spike-gpui and
+# spikes/spike-egui-glow): they pin exact versions so both candidates are
+# comparable and each keeps its own Cargo.lock.
+
+# Spike 2 (panic=unwind vs panic=abort): no external dependencies.
+
+# Spike 3 (crypto / DB / tray / hotkey).
+rustls = { version = "0.23.49", default-features = false, features = [
+    "aws_lc_rs",
+    "std",
+    "tls12",
+] }
+aws-lc-rs = { version = "1.20.0", default-features = false, features = [
+    "alloc",
+    "ring-io",
+    "non-fips",
+] }
+webpki-roots = "1.0.12"
+tray-icon = "0.28.0"
+global-hotkey = "0.11.0"
+sqlite3mc-src = "=208.0.0"
+cc = "1"
+
+# Spike 1 candidate profile. Kept IDENTICAL in spike-gpui/Cargo.toml and
+# spike-egui-glow/Cargo.toml (each candidate is its own workspace root, see
+# the exclude note above): never build these UI candidates in dev, and never
+# build only one of them — both use this exact profile.
+[profile.spike]
+inherits = "release"
+opt-level = 3
+lto = "off"
+codegen-units = 16
+
+# Spike 2: unwind kept, no LTO, same codegen as Spike 1.
+[profile.spike-unwind]
+inherits = "release"
+opt-level = 3
+lto = "off"
+codegen-units = 16
+panic = "unwind"
+
+# Spike 2: abort on panic, no LTO, same codegen as Spike 1.
+[profile.spike-abort]
+inherits = "release"
+opt-level = 3
+lto = "off"
+codegen-units = 16
+panic = "abort"
+
+# Optional delta for Spike 2: thin LTO + one CGU, still unwinding.
+[profile.spike-thin]
+inherits = "release"
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
