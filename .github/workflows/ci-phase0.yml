@@ -1,0 +1,54 @@
+name: Phase 0 CI (MSVC)
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  check-msvc-and-sdk:
+    runs-on: windows-2025
+    env:
+      CARGO_INCREMENTAL: "0"
+      TZ: "UTC"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pinned Rust 1.101.0 toolchain
+        shell: pwsh
+        run: >
+          rustup toolchain install 1.101.0-x86_64-pc-windows-msvc
+          --profile minimal --component rustfmt --component clippy
+          --target x86_64-pc-windows-msvc
+
+      - name: Inspect Windows SDK werapi.h (Spike 5 prep)
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Include" -Directory |
+            Sort-Object Name -Descending | Select-Object -First 1
+          Write-Host "SDK: $($sdk.FullName)"
+          Select-String -Path "$($sdk.FullName)\um\werapi.h" `
+            -Pattern "WER_FAULT_REPORTING_|WER_MAX_REGISTERED_ENTRIES"
+
+      - name: Check toolchain, fmt, clippy, test (MSVC +crt-static)
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static -C link-arg=/PDBALTPATH:%_PDB% -C link-arg=/Brepro"
+        run: |
+          rustup show
+          cargo fmt --all -- --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+
+      - name: Supply chain gate (cargo-deny 0.22.3)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-pc-windows-msvc.tar.gz"
+          $sha = "244ce1116e926a0c16dec32fffcaac92f6580c14768c8609c3be6861291d724c"
+          $tar = Join-Path $env:RUNNER_TEMP "cargo-deny-0.22.3.tar.gz"
+          curl.exe -fsSL $url -o $tar
+          if ((Get-FileHash $tar -Algorithm SHA256).Hash.ToLower() -ne $sha) {
+            throw "cargo-deny sha256 mismatch"
+          }
+          & "$env:SystemRoot\System32\tar.exe" -xzf $tar -C $env:RUNNER_TEMP
+          $deny = Join-Path $env:RUNNER_TEMP "cargo-deny-0.22.3-x86_64-pc-windows-msvc\cargo-deny.exe"
+          & $deny --version
+          & $deny --color never check advisories bans licenses sources

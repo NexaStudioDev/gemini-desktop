@@ -1,0 +1,45 @@
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+all-features = false
+
+[advisories]
+# En 0.22+, vulnerability/notice se deniegan por defecto (se omiten claves obsoletas).
+unmaintained = "workspace"
+yanked = "deny"
+patched = "deny"
+ignore-expiry = "P90D"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "MPL-2.0",
+    "CC0-1.0",
+    "Unicode-3.0",
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+deny = [
+    { crate = "openssl-sys", use-instead = "aws-lc-rs + rustls" },
+    { crate = "openssl", use-instead = "aws-lc-rs + rustls" },
+    { crate = "muda:0.21", reason = "Evitar duplicidad con muda 0.22 exigida por tray-icon 0.28.0" },
+]
+skip = []
+
+[bans.std-replacements]
+scope = "workspace"
+level = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -1,0 +1,54 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/core-logging",
+    "crates/core-parsers",
+    # Siguientes crates (se descomentarán al avanzar de Fase 0 -> MVP -> v1.0):
+    # "crates/core-crypto",
+    # "crates/core-api",
+    # "crates/core-storage",
+    # "crates/updater-core",
+    # "crates/rich-render",
+    # "crates/win-platform",
+    # "crates/app-ui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "MIT OR Apache-2.0"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+let_underscore_drop_guard = "warn"
+
+[workspace.dependencies]
+# Activas en Fase 0
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+proptest = "1.12.0"
+
+# Catálogo verificado (corte dic 2026) — descomentar al crear cada crate:
+# zeroize = { version = "1.9.2", features = ["derive"] }
+# secrecy = "0.10.3" # NO tiene feature "zeroize"; solo "serde" opcional
+# aws-lc-rs = { version = "1.20.0", default-features = false, features = ["alloc", "ring-io", "non-fips"] }
+# ed25519-dalek = "3.0.0" # fast + zeroize activos por defecto
+# lz4_flex = "0.14.2" # mantener safe-encode y safe-decode por defecto
+# tracing-subscriber = "0.3.23"
+# tracing-appender = "0.2.5"
+# self-replace = "1.5.1"
+# tray-icon = "0.28.0" # exige muda 0.22.x (NO fijar muda 0.21.2)
+# global-hotkey = "0.11.0"
+# rusqlite = "0.43.0" # fallback sin cifrado (SQLite 3.54.1); con SQLite3MC 2.8.0 usar integración non-bundled
+# gpui = "0.3.0" # Opción A UI (Spike 1)
+# egui = "0.38.1" # Opción B UI + glow (Spike 1)
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+trim-paths = "object"        # Estabilizado en Rust 1.101.0 (RFC 3127)
+debug = "line-tables-only"   # Genera PDB externo para análisis local/CI (NO publicar)
+# En MSVC NO combinar debug = "line-tables-only" con strip = "symbols",
+# porque -C strip=symbols elimina los símbolos del archivo .pdb.
+panic = "unwind"             # Provisional hasta medir unwind vs abort en Spike 2

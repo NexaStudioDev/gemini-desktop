@@ -1,0 +1,7 @@
+[target.x86_64-pc-windows-msvc]
+# /Brepro se pasa únicamente en CI / builds headless vía RUSTFLAGS para no
+# chocar con el file watcher de VS Code (Developer Community 10840547).
+rustflags = [
+    "-C", "target-feature=+crt-static",
+    "-C", "link-arg=/PDBALTPATH:%_PDB%",
+]
