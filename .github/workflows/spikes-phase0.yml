@@ -216,7 +216,7 @@ jobs:
           --target x86_64-pc-windows-msvc
 
       - name: Install pinned NASM (for aws-lc-sys)
-        uses: ilammy/setup-nasm@72793074d3c8cdda771bda85f6deafe00623038b # v1.5.2
+        uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1.5.2
 
       - name: Build spike-crypto-db-tree
         shell: pwsh
