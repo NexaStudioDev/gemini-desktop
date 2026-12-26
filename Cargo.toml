@@ -9,7 +9,7 @@ members = [
     # "crates/core-storage",
     # "crates/updater-core",
     # "crates/rich-render",
-    # "crates/win-platform",
+    "crates/win-platform",
     # "crates/app-ui",
 ]
 
@@ -27,6 +27,8 @@ let_underscore_drop_guard = "warn"
 # Activas en Fase 0
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 proptest = "1.12.0"
+# Activas en Fase 1
+windows-sys = { version = "0.61.2", default-features = false }
 
 # Catálogo verificado (corte dic 2026) — descomentar al crear cada crate:
 # zeroize = { version = "1.9.2", features = ["derive"] }
@@ -51,4 +53,4 @@ trim-paths = "object"        # Estabilizado en Rust 1.101.0 (RFC 3127)
 debug = "line-tables-only"   # Genera PDB externo para análisis local/CI (NO publicar)
 # En MSVC NO combinar debug = "line-tables-only" con strip = "symbols",
 # porque -C strip=symbols elimina los símbolos del archivo .pdb.
-panic = "unwind"             # Provisional hasta medir unwind vs abort en Spike 2
+panic = "unwind"             # Confirmado en ADR-004 (Spike 2)

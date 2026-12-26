@@ -1,7 +1,9 @@
 [target.x86_64-pc-windows-msvc]
-# /Brepro se pasa únicamente en CI / builds headless vía RUSTFLAGS para no
+# /Brepro se pasa unicamente en CI / builds headless via RUSTFLAGS para no
 # chocar con el file watcher de VS Code (Developer Community 10840547).
 rustflags = [
     "-C", "target-feature=+crt-static",
+    "-C", "control-flow-guard=yes",
+    "-C", "link-arg=/CETCOMPAT",
     "-C", "link-arg=/PDBALTPATH:%_PDB%",
 ]

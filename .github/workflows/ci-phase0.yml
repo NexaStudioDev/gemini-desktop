@@ -30,7 +30,7 @@ jobs:
 
       - name: Check toolchain, fmt, clippy, test (MSVC +crt-static)
         env:
-          RUSTFLAGS: "-C target-feature=+crt-static -C link-arg=/PDBALTPATH:%_PDB% -C link-arg=/Brepro"
+          RUSTFLAGS: "-C target-feature=+crt-static -C control-flow-guard=yes -C link-arg=/CETCOMPAT -C link-arg=/PDBALTPATH:%_PDB% -C link-arg=/Brepro"
         run: |
           rustup show
           cargo fmt --all -- --check

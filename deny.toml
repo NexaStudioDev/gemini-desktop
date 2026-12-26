@@ -31,6 +31,7 @@ wildcards = "deny"
 deny = [
     { crate = "openssl-sys", use-instead = "aws-lc-rs + rustls" },
     { crate = "openssl", use-instead = "aws-lc-rs + rustls" },
+    { crate = "ring", use-instead = "aws-lc-rs" },
     { crate = "muda:0.21", reason = "Evitar duplicidad con muda 0.22 exigida por tray-icon 0.28.0" },
 ]
 skip = []
