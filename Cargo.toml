@@ -4,7 +4,7 @@ members = [
     "crates/core-logging",
     "crates/core-parsers",
     # Siguientes crates (se descomentarán al avanzar de Fase 0 -> MVP -> v1.0):
-    # "crates/core-crypto",
+    "crates/core-crypto",
     "crates/core-storage",
     "crates/core-api",
     # "crates/updater-core",
@@ -35,10 +35,10 @@ webpki-roots = "1.0.12"
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 
 # Catálogo verificado (corte dic 2026) — descomentar al crear cada crate:
-# zeroize = { version = "1.9.2", features = ["derive"] }
-# secrecy = "0.10.3" # NO tiene feature "zeroize"; solo "serde" opcional
-# aws-lc-rs = { version = "1.20.0", default-features = false, features = ["alloc", "ring-io", "non-fips"] }
-# ed25519-dalek = "3.0.0" # fast + zeroize activos por defecto
+zeroize = { version = "1.9.2", features = ["derive"] }
+secrecy = "0.10.3"
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["alloc", "non-fips"] }
+ed25519-dalek = "3.0.0"
 # lz4_flex = "0.14.2" # mantener safe-encode y safe-decode por defecto
 # tracing-subscriber = "0.3.23"
 # tracing-appender = "0.2.5"

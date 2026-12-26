@@ -156,10 +156,10 @@ impl EncryptedDb {
             });
         }
 
-        // Build and execute `PRAGMA hexkey = '<64 hex>';` from a temporary excluded page.
+        // Build and execute `PRAGMA key = 'raw:hex:<64 hex>';` from a temporary excluded page.
         {
             let mut key_page = ExcludedSecretPage::allocate(128)?;
-            let _ = key.write_hexkey_pragma(&mut key_page);
+            let _ = key.write_raw_key_pragma(&mut key_page);
             let key_rc = exec_cstr(
                 raw.as_ptr(),
                 key_page.as_slice().as_ptr().cast::<c_char>(),
@@ -169,7 +169,7 @@ impl EncryptedDb {
             key_rc?;
         }
 
-        // Verify the key right away (`PRAGMA hexkey` returns OK before the first read/write).
+        // Verify the key right away (`PRAGMA key` returns OK before the first read/write).
         {
             let stmt = prepare(
                 raw.as_ptr(),

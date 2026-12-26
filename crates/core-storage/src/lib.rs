@@ -39,7 +39,7 @@ mod tests {
     }
 
     #[test]
-    fn key_debug_is_redacted_and_hexkey_format_is_exact() {
+    fn key_debug_is_redacted_and_raw_key_format_is_exact() {
         let key = sample_key(false);
         let dbg = format!("{key:?}");
         assert!(dbg.contains("redacted: true"));
@@ -47,11 +47,11 @@ mod tests {
         assert!(!dbg.contains("00010203"));
 
         let mut out = ExcludedSecretPage::allocate(128).expect("temp page");
-        let written = key.write_hexkey_pragma(&mut out);
-        assert_eq!(written, 84);
+        let written = key.write_raw_key_pragma(&mut out);
+        assert_eq!(written, 89);
         assert_eq!(
             &out.as_slice()[..written],
-            b"PRAGMA hexkey = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';\0"
+            b"PRAGMA key = 'raw:hex:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';\0"
         );
     }
 
