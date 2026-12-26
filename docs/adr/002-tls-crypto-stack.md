@@ -21,5 +21,6 @@ Estandarizar en **`rustls` (`v0.23.49`)** respaldado por **`aws-lc-rs` (`v1.20.0
 ## Consecuencias
 
 - Se evita duplicar proveedores criptográficos (`ring` + `aws-lc-rs`) en Windows.
-- En `cargo tree -d` queda únicamente el duplicado `untrusted` (`v0.7.1` por `aws-lc-rs` y `v0.9.0` por `rustls-webpki v0.103.17`), documentado en **ADR-006**.
+- En Fase 1 (PR #3, `d2ca08d`), `crates/core-crypto` activó `aws-lc-rs = "1.20.0"` con `default-features = false` y `features = ["alloc", "non-fips"]` (sin `ring-sig-verify`), junto con `ed25519-dalek = "3.0.0"` (semilla vía `aws_lc_rs::rand::fill`, `zeroize` y `fast` por defecto), `secrecy = "0.10.3"` y `zeroize = "1.9.2"`.
+- Con `ring-sig-verify` desactivada se eliminó `untrusted v0.7.1`: `cargo tree -i untrusted -e normal,build --target x86_64-pc-windows-msvc` devuelve únicamente `untrusted v0.9.0` (vía `rustls-webpki v0.103.17`), y `cargo tree -d -e normal,build --target x86_64-pc-windows-msvc` queda vacío.
 - Seguir de cerca la actualización de `ilammy/setup-nasm` en CI para eliminar el aviso de Node.js 20.
