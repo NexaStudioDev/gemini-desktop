@@ -1,1 +1,5 @@
 /target/
+
+# Isolated Phase 0 spikes build output (each Spike 1 candidate is its own workspace).
+/spikes/target/
+/spikes/*/target/
