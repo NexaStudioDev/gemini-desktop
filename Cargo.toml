@@ -7,6 +7,7 @@ members = [
     # "crates/core-crypto",
     # "crates/core-api",
     "crates/core-storage",
+    "crates/core-api",
     # "crates/updater-core",
     # "crates/rich-render",
     "crates/win-platform",
@@ -31,6 +32,8 @@ proptest = "1.12.0"
 windows-sys = { version = "0.61.2", default-features = false }
 cc = "1"
 sqlite3mc-src = "=208.0.0"
+webpki-roots = "1.0.12"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 
 # Catálogo verificado (corte dic 2026) — descomentar al crear cada crate:
 # zeroize = { version = "1.9.2", features = ["derive"] }
