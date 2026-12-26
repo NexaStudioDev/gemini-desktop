@@ -8,8 +8,8 @@ use crate::error::StorageError;
 pub const KEY_BYTES: usize = 32;
 
 const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
-const HEXKEY_PREFIX: &[u8] = b"PRAGMA hexkey = '";
-const HEXKEY_SUFFIX: &[u8] = b"';\0";
+const RAW_KEY_PREFIX: &[u8] = b"PRAGMA key = 'raw:hex:";
+const RAW_KEY_SUFFIX: &[u8] = b"';\0";
 
 /// Database encryption key stored inside a locked, WER-excluded page.
 pub struct CipherKey {
@@ -24,14 +24,14 @@ impl CipherKey {
         Ok(Self { page })
     }
 
-    /// Encode `PRAGMA hexkey = '<64 lowercase hex>';\0` directly into a caller-supplied
+    /// Encode `PRAGMA key = 'raw:hex:<64 lowercase hex>';\0` directly into a caller-supplied
     /// excluded page so the hex key never lands on the Rust heap.
-    pub(crate) fn write_hexkey_pragma(&self, dest: &mut ExcludedSecretPage) -> usize {
+    pub(crate) fn write_raw_key_pragma(&self, dest: &mut ExcludedSecretPage) -> usize {
         let buf = dest.as_mut_slice();
         let mut offset = 0usize;
 
-        buf[offset..offset + HEXKEY_PREFIX.len()].copy_from_slice(HEXKEY_PREFIX);
-        offset += HEXKEY_PREFIX.len();
+        buf[offset..offset + RAW_KEY_PREFIX.len()].copy_from_slice(RAW_KEY_PREFIX);
+        offset += RAW_KEY_PREFIX.len();
 
         for &byte in &self.page.as_slice()[..KEY_BYTES] {
             buf[offset] = HEX_DIGITS[(byte >> 4) as usize];
@@ -39,8 +39,8 @@ impl CipherKey {
             offset += 2;
         }
 
-        buf[offset..offset + HEXKEY_SUFFIX.len()].copy_from_slice(HEXKEY_SUFFIX);
-        offset + HEXKEY_SUFFIX.len()
+        buf[offset..offset + RAW_KEY_SUFFIX.len()].copy_from_slice(RAW_KEY_SUFFIX);
+        offset + RAW_KEY_SUFFIX.len()
     }
 }
 
