@@ -48,7 +48,7 @@ mod tests {
 
         let mut out = ExcludedSecretPage::allocate(128).expect("temp page");
         let written = key.write_raw_key_pragma(&mut out);
-        assert_eq!(written, 84);
+        assert_eq!(written, 89);
         assert_eq!(
             &out.as_slice()[..written],
             b"PRAGMA key = 'raw:hex:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';\0"
