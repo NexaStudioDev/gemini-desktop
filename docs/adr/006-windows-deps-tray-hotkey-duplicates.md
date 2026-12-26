@@ -1,18 +1,18 @@
-# ADR-006: Dependencias Win32 (`tray-icon`, `global-hotkey`) y política de duplicados
+# ADR-006: Dependencias Win32 (`tray-icon`, atajo global) y política de duplicados
 
-- **Estado:** Aceptado (2026-12-26)
+- **Estado:** Aceptado (2026-12-26; actualizado en Fase 1, `feat/phase1-scaffold`)
 - **Contexto:** Auditoría `cargo tree -d --target x86_64-pc-windows-msvc`, sondas `-i` y sondas headless de ejecución del artifact `spike3-crypto-db-tree` (run #3 `51865627525`, commit `799ef17`).
 
-## Hallazgos del grafo de dependencias (Windows MSVC)
+## Hallazgos del grafo de dependencias en Fase 0 (Windows MSVC)
 
 - **Ausentes en el target Windows (`warning: nothing to print.`):** `windows-sys@0.52.0` y `ring`.
-- **Únicos 2 duplicados reales:**
+- **Únicos 2 duplicados reales en el spike:**
   1. **`untrusted` (`v0.7.1` y `v0.9.0`):**
-     - `untrusted v0.7.1` ← `aws-lc-rs v1.20.0` (la feature por defecto `ring-sig-verify` añade `untrusted = "0.7.1"`).
-     - `untrusted v0.9.0` ← `rustls-webpki v0.103.17` (`untrusted ^0.9`).
+    - `untrusted v0.7.1` ← `aws-lc-rs v1.20.0` (la feature por defecto `ring-sig-verify` añade `untrusted = "0.7.1"`).
+    - `untrusted v0.9.0` ← `rustls-webpki v0.103.17` (`untrusted ^0.9`).
   2. **`windows-sys` (`v0.59.0` y `v0.61.2`):**
-     - `windows-sys v0.59.0` ← únicamente `global-hotkey v0.11.0`.
-     - `windows-sys v0.61.2` ← `muda v0.22.3`, `tray-icon v0.28.0`, `spike-mitigations-wer v0.1.0` y `spike-win-mitigations v0.1.0`.
+    - `windows-sys v0.59.0` ← únicamente `global-hotkey v0.11.0`.
+    - `windows-sys v0.61.2` ← `muda v0.22.3`, `tray-icon v0.28.0`, `spike-mitigations-wer v0.1.0` y `spike-win-mitigations v0.1.0`.
 
 ## Evidencia de sondas headless (`spike3-crypto-db-tree`)
 
@@ -24,10 +24,11 @@
 ## Decisión
 
 1. Mantener `tray-icon v0.28.0` (junto con `muda v0.22.3`) sobre `windows-sys v0.61.2`.
-2. **Atajo global:** en Windows, `global-hotkey v0.11.0` requiere un event loop Win32 en el mismo hilo donde se crea `GlobalHotKeyManager`. Si se mantiene `global-hotkey v0.11.0` en Fase 1, añadir excepción temporal documentada en `deny.toml` para `windows-sys v0.59.0`; como alternativa limpia en Fase 1, reemplazarlo por un wrapper mínimo propio sobre `RegisterHotKey` con `windows-sys v0.61.2` para unificar en una sola versión de `windows-sys`.
-3. **TLS (`untrusted`):** registrar excepción puntual y comentada en `deny.toml` para `untrusted v0.7.1` / `v0.9.0` mientras `aws-lc-rs` siga requiriendo `0.7.1` por `ring-sig-verify` y `rustls-webpki` requiera `^0.9`.
+2. **Atajo global (resuelto en Fase 1 — Opción 2, commit `8bb13a1`):** se reemplazó `global-hotkey v0.11.0` por el wrapper mínimo RAII `win-platform::hotkey::RegisteredHotkey` sobre `RegisterHotKey` / `UnregisterHotKey` usando `windows-sys v0.61.2`, unificando el grafo en una sola versión de `windows-sys` (sin `v0.59.0`).
+3. **TLS (`untrusted`, actualizado en Fase 1 — commit `25aa8ea`):** con `rustls v0.23.49` (`default-features = false`, `features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"]`), `aws-lc-rs v1.20.0` y `webpki-roots v1.0.12`, no entró `untrusted v0.7.1` en `Cargo.lock` (solo `untrusted v0.9.0`) y `cargo tree -d -e normal,build` salió vacío. No se añade excepción en `deny.toml` mientras no reaparezca; si una feature futura de `aws-lc-rs` llegara a reintroducir `0.7.1`, se documentará una excepción puntual en `[bans.skip]`.
 
 ## Consecuencias
 
-- Las excepciones de `cargo-deny` en Windows quedan limitadas a solo dos duplicados explícitos y trazables.
-- La validación real de eventos de bandeja y atajo global (con event loop Win32 activo) forma parte de la Fase 1.
+- `deny.toml` conserva `multiple-versions = "deny"` y `skip = []` sin excepciones de duplicados (en Fase 1 solo se permitieron las licencias `Unlicense` para `sqlite3mc-src` y `CDLA-Permissive-2.0` para `webpki-roots`).
+- `ring` permanece ausente en `x86_64-pc-windows-msvc` (incluso incluyendo `dev-dependencies`).
+- La integración de `tray-icon v0.28.0` (`muda v0.22.3`) y la validación interactiva de eventos de bandeja y `WM_HOTKEY` (con bucle de mensajes Win32 activo) permanecen pendientes en Fase 1.

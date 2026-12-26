@@ -1,0 +1,14 @@
+[package]
+name = "core-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rustls.workspace = true
+webpki-roots.workspace = true

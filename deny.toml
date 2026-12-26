@@ -23,6 +23,8 @@ allow = [
     "MPL-2.0",
     "CC0-1.0",
     "Unicode-3.0",
+    "Unlicense",
+    "CDLA-Permissive-2.0",
 ]
 
 [bans]
@@ -31,6 +33,7 @@ wildcards = "deny"
 deny = [
     { crate = "openssl-sys", use-instead = "aws-lc-rs + rustls" },
     { crate = "openssl", use-instead = "aws-lc-rs + rustls" },
+    { crate = "ring", use-instead = "aws-lc-rs" },
     { crate = "muda:0.21", reason = "Evitar duplicidad con muda 0.22 exigida por tray-icon 0.28.0" },
 ]
 skip = []
