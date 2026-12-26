@@ -35,9 +35,9 @@ pub struct HttpResponse {
 #[derive(Clone)]
 pub struct TlsClient {
     config: Arc<ClientConfig>,
-    connect_timeout: Duration,
-    io_timeout: Duration,
-    max_response_bytes: usize,
+    pub(crate) connect_timeout: Duration,
+    pub(crate) io_timeout: Duration,
+    pub(crate) max_response_bytes: usize,
 }
 
 impl TlsClient {

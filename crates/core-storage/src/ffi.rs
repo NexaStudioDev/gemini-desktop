@@ -16,6 +16,7 @@ pub(crate) struct Sqlite3Stmt {
 pub(crate) const SQLITE_OK: c_int = 0;
 pub(crate) const SQLITE_ROW: c_int = 100;
 pub(crate) const SQLITE_DONE: c_int = 101;
+#[allow(dead_code)]
 pub(crate) const SQLITE_NOTADB: c_int = 26;
 
 pub(crate) const SQLITE_OPEN_READWRITE: c_int = 0x0000_0002;
