@@ -1,5 +1,6 @@
 pub mod excluded_memory;
 pub mod hardening;
+pub mod hotkey;
 pub mod mitigations;
 
 #[cfg(test)]
