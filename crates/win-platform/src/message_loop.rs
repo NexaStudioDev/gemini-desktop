@@ -69,12 +69,11 @@ impl MessageWindow {
             }));
         }
 
-        let wc = WNDCLASSW {
-            lpfnWndProc: Some(def_window_proc),
-            hInstance: instance,
-            lpszClassName: WINDOW_CLASS_NAME.as_ptr(),
-            ..WNDCLASSW::default()
-        };
+        // SAFETY: `WNDCLASSW` is a plain Win32 C struct where all-zero is a valid initial state.
+        let mut wc: WNDCLASSW = unsafe { std::mem::zeroed() };
+        wc.lpfnWndProc = Some(def_window_proc);
+        wc.hInstance = instance;
+        wc.lpszClassName = WINDOW_CLASS_NAME.as_ptr();
 
         // SAFETY: `wc` is properly initialized and `WINDOW_CLASS_NAME` is NUL-terminated UTF-16.
         // Error 1410 (ERROR_CLASS_ALREADY_EXISTS) is expected if created more than once.
@@ -129,7 +128,8 @@ impl MessageWindow {
     where
         F: FnMut(i32),
     {
-        let mut msg = MSG::default();
+        // SAFETY: `MSG` is a plain Win32 C struct where all-zero is a valid initial state.
+        let mut msg: MSG = unsafe { std::mem::zeroed() };
         loop {
             // SAFETY: `msg` is valid and `hwnd = NULL` retrieves all messages for the thread.
             let status = unsafe {
