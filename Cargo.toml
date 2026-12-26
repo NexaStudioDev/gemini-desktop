@@ -5,7 +5,6 @@ members = [
     "crates/core-parsers",
     # Siguientes crates (se descomentarán al avanzar de Fase 0 -> MVP -> v1.0):
     # "crates/core-crypto",
-    # "crates/core-api",
     "crates/core-storage",
     "crates/core-api",
     # "crates/updater-core",
@@ -45,7 +44,6 @@ rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs
 # tracing-appender = "0.2.5"
 # self-replace = "1.5.1"
 # tray-icon = "0.28.0" # exige muda 0.22.x (NO fijar muda 0.21.2)
-# global-hotkey = "0.11.0"
 # rusqlite = "0.43.0" # fallback sin cifrado (SQLite 3.54.1); con SQLite3MC 2.8.0 usar integración non-bundled
 # gpui = "0.3.0" # Opción A UI (Spike 1)
 # egui = "0.38.1" # Opción B UI + glow (Spike 1)
