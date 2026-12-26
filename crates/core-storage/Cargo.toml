@@ -10,8 +10,8 @@ publish = false
 workspace = true
 
 [dependencies]
-core-logging = { path = "../core-logging" }
-win-platform = { path = "../win-platform" }
+core-logging = { version = "0.1.0", path = "../core-logging" }
+win-platform = { version = "0.1.0", path = "../win-platform" }
 
 [build-dependencies]
 sqlite3mc-src.workspace = true
