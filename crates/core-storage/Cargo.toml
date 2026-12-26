@@ -1,0 +1,18 @@
+[package]
+name = "core-storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+core-logging = { path = "../core-logging" }
+win-platform = { path = "../win-platform" }
+
+[build-dependencies]
+sqlite3mc-src.workspace = true
+cc.workspace = true

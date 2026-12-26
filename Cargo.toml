@@ -6,7 +6,7 @@ members = [
     # Siguientes crates (se descomentarán al avanzar de Fase 0 -> MVP -> v1.0):
     # "crates/core-crypto",
     # "crates/core-api",
-    # "crates/core-storage",
+    "crates/core-storage",
     # "crates/updater-core",
     # "crates/rich-render",
     "crates/win-platform",
@@ -29,6 +29,8 @@ tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 proptest = "1.12.0"
 # Activas en Fase 1
 windows-sys = { version = "0.61.2", default-features = false }
+cc = "1"
+sqlite3mc-src = "=208.0.0"
 
 # Catálogo verificado (corte dic 2026) — descomentar al crear cada crate:
 # zeroize = { version = "1.9.2", features = ["derive"] }
